@@ -161,6 +161,14 @@ export async function printReceipt(tx, settings = {}, printerName = null, logoUr
     // Let the print server handle logo processing natively via PowerShell for better scaling and cropping
     let logoBase64 = null;
     
+    const itemsSavings = (tx.items_json || []).reduce((acc, it) => {
+      const mrp = Number(it.mrp) || 0;
+      const price = Number(it.price || it.rate || 0);
+      const qty = Number(it.qty) || 1;
+      return acc + (mrp > price ? (mrp - price) * qty : 0);
+    }, 0);
+    const totalSaved = Math.max(0, itemsSavings + Number(discount));
+
     const payload = {
       receipt: {
         id:             tx.id,
@@ -174,6 +182,7 @@ export async function printReceipt(tx, settings = {}, printerName = null, logoUr
         tax_amount:     taxVal,
         round_off:      roundOff,
         total_amount:   net,
+        total_saved:    totalSaved,
       },
       settings: {
         company_name: s.company_name || 'MONSOON MERIDIAN',

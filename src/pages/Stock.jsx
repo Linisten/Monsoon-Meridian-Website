@@ -194,13 +194,13 @@ const Stock = ({ shopUserId = null }) => {
   // ─── HANDLERS ──────────────────────────────────────────────────────────
   const openEditModal = (item = null) => {
     if (item) {
-      setActiveItem({ ...item });
+      setActiveItem({ ...item, expiry_date: item.expiry_date || '' });
     } else {
       setActiveItem({
         name: '', code: '', category: categories[0] || 'GENERAL', 
         unit: units[0] || 'NOS', tax: taxes[0]?.name || 'GST 0%', 
         cost_price: 0, price: 0, mrp: 0, stock_quantity: 0, 
-        low_stock_alert: 5, image_url: ''
+        low_stock_alert: 5, image_url: '', expiry_date: ''
       });
     }
     setIsModalOpen(true);
@@ -211,8 +211,9 @@ const Stock = ({ shopUserId = null }) => {
     setIsSaving(true);
     
     const payload = { ...activeItem };
-    delete payload.expiry_date;
     let error;
+
+    const formattedExpiry = (payload.expiry_date && payload.expiry_date.trim()) ? payload.expiry_date.trim() : null;
 
     if (payload.id) {
       // Product details are common to both admin and users; preserve shop stock levels
@@ -225,11 +226,13 @@ const Stock = ({ shopUserId = null }) => {
         price: parseFloat(payload.price) || 0,
         mrp: parseFloat(payload.mrp) || 0,
         low_stock_alert: parseFloat(payload.low_stock_alert) || 5,
-        image_url: payload.image_url || ''
+        image_url: payload.image_url || '',
+        expiry_date: formattedExpiry
       };
       ({ error } = await supabase.from('items').update(updateDetails).eq('id', payload.id));
     } else {
       payload.stock_quantity = 0;
+      payload.expiry_date = formattedExpiry;
       ({ error } = await supabase.from('items').insert([payload]));
     }
 
@@ -972,9 +975,15 @@ const Stock = ({ shopUserId = null }) => {
                   </div>
                 </div>
 
-                <div>
-                  <label style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--c-text-secondary)', display: 'block', marginBottom: '0.5rem' }}>Low Stock Alert</label>
-                  <input type="number" value={activeItem.low_stock_alert} onChange={e => setActiveItem({...activeItem, low_stock_alert: parseFloat(e.target.value)})} />
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+                  <div>
+                    <label style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--c-text-secondary)', display: 'block', marginBottom: '0.5rem' }}>Low Stock Alert</label>
+                    <input type="number" value={activeItem.low_stock_alert} onChange={e => setActiveItem({...activeItem, low_stock_alert: parseFloat(e.target.value)})} />
+                  </div>
+                  <div>
+                    <label style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--c-text-secondary)', display: 'block', marginBottom: '0.5rem' }}>Expiry Date</label>
+                    <input type="date" value={activeItem.expiry_date || ''} onChange={e => setActiveItem({...activeItem, expiry_date: e.target.value})} />
+                  </div>
                 </div>
               </div>
             </div>

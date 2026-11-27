@@ -33,9 +33,13 @@ function buildReceipt(data, settings = {}) {
   // PART 1: just init + center (logo goes here)
   add1(
     b(0x1B, 0x40),              // INIT
+    b(0x1B, 0x74, 0x00),        // ESC t 0: Code Page 437 (USA, Standard Europe)
     b(0x1B, 0x4D, 0x00),        // ESC M 0: Explicitly select standard Font A (12x24)
     b(0x1B, 0x61, 0x01)         // Center align for logo
   );
+
+  // Helper for dotted horizontal line (for all dividers above)
+  const dottedLine = () => str('-'.repeat(W) + '\n');
 
   // PART 2: all receipt text
   const addr = settings.address || 'Monsoon Meridian, Kottapuram P O Vizhinjam';
@@ -45,7 +49,7 @@ function buildReceipt(data, settings = {}) {
     b(0x1B, 0x45, 0x01), str(addr + '\n'), b(0x1B, 0x45, 0x00),
     str('Tel: ' + tel + '\n'),
     b(0x1B, 0x61, 0x00),
-    str('='.repeat(W) + '\n'),
+    dottedLine(),
   );
 
   const row = (label, val) => {
@@ -59,11 +63,11 @@ function buildReceipt(data, settings = {}) {
   add2(lf());
 
   add2(
-    str('-'.repeat(W) + '\n'),
+    dottedLine(),
     b(0x1B, 0x45, 0x01),
     str(padL('ITEM', 22) + padR('QTY', 5) + padR('RATE', 10) + padR('AMT', 11) + '\n'),
     b(0x1B, 0x45, 0x00),
-    str('-'.repeat(W) + '\n'),
+    dottedLine(),
   );
 
   const formatItemName = (name, max = 22) => {
@@ -82,7 +86,7 @@ function buildReceipt(data, settings = {}) {
     add2(str(padL(name, 22) + padR(qty, 5) + padR(rate, 10) + padR(amt, 11) + '\n'));
   });
 
-  add2(str('.'.repeat(W) + '\n'));
+  add2(dottedLine());
 
   const addSummaryRow = (label, amount) => {
     if (!amount || amount === '0.00' || amount === 0) return;
@@ -105,7 +109,7 @@ function buildReceipt(data, settings = {}) {
     addSummaryRow('Round Off', sign + ro.toFixed(2));
   }
 
-  add2(str('-'.repeat(W) + '\n'));
+  add2(dottedLine());
 
   const DW  = 24; // effective chars width at double-width scale (W/2)
   const tot = (data.total_amount || 0).toFixed(2);
@@ -115,7 +119,34 @@ function buildReceipt(data, settings = {}) {
     b(0x1B, 0x45, 0x01), b(0x1D, 0x21, 0x10), // Bold + Double Width ONLY (to ensure single line)
     str(tL + (tGap > 0 ? ' '.repeat(tGap) : '') + tV + '\n'),
     b(0x1D, 0x21, 0x00), b(0x1B, 0x45, 0x00),
+    lf(),
+  );
 
+  // YOU SAVED rectangular box above QR code: same font style as NET AMOUNT (Bold + Double Width), ONLY this is straight single line
+  const itemsSavings = items.reduce((acc, it) => {
+    const mrp = Number(it.mrp) || 0;
+    const price = Number(it.price || it.rate || 0);
+    const qty = Number(it.qty) || 1;
+    return acc + (mrp > price ? (mrp - price) * qty : 0);
+  }, 0);
+  const discountSavings = Number(data.discount || data.discount_amount || 0);
+  const totalSaved = data.total_saved !== undefined ? Number(data.total_saved) : Math.max(0, itemsSavings + discountSavings);
+  
+  const savedValStr = 'Rs. ' + totalSaved.toFixed(2);
+  const innerDW = 22; // 44 columns / 2 = 22 double-width characters inside box
+  const sGap = innerDW - 'YOU SAVED'.length - savedValStr.length;
+
+  add2(
+    b(0x1B, 0x45, 0x01), // Bold ON
+    str('\xDA' + '\xC4'.repeat(W - 2) + '\xBF\n'), // Straight single top border ┌───┐
+    str('\xB3 '), // Left vertical border '│ ' (2 cols)
+    b(0x1D, 0x21, 0x10), // Double Width ON (SAME FONT STYLE AS NET AMOUNT: Bold + Double Width)
+    str('YOU SAVED' + ' '.repeat(Math.max(1, sGap)) + savedValStr),
+    b(0x1D, 0x21, 0x00), // Double Width OFF
+    b(0x1B, 0x45, 0x01), // Ensure Bold ON
+    str(' \xB3\n'), // Right vertical border ' │' (2 cols)
+    str('\xC0' + '\xC4'.repeat(W - 2) + '\xD9\n'), // Straight single bottom border └───┘
+    b(0x1B, 0x45, 0x00), // Bold OFF
     lf(),
     b(0x1B, 0x61, 0x01),
     str('Follow us on Instagram\n'),
@@ -126,7 +157,7 @@ function buildReceipt(data, settings = {}) {
   addP(
     b(0x1B, 0x45, 0x01), str('@MONSOONMERIDIAN\n'), b(0x1B, 0x45, 0x00),
     b(0x1B, 0x61, 0x00),
-    str('.'.repeat(W) + '\n'),
+    dottedLine(),
     b(0x1B, 0x61, 0x01),
     str('*** THANK YOU - VISIT AGAIN ***\n'),
     b(0x1B, 0x61, 0x00),

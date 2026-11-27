@@ -224,6 +224,26 @@ class SerialHelper {
             await this.write(cmds.ALIGN_RIGHT);
             await this.write(cmds.BOLD_ON + "TOTAL: INR " + tx.total_amount.toFixed(2) + cmds.BOLD_OFF + "\x0A\x0A");
 
+            // Calculate savings: (mrp - selling price) + discount
+            const itemsSavings = (tx.items_json || []).reduce((acc, it) => {
+                const mrp = Number(it.mrp) || 0;
+                const price = Number(it.price || it.rate || 0);
+                const qty = Number(it.qty) || 1;
+                return acc + (mrp > price ? (mrp - price) * qty : 0);
+            }, 0);
+            const totalSaved = tx.total_saved !== undefined ? Number(tx.total_saved) : Math.max(0, itemsSavings + Number(tx.discount_amount || tx.discount || 0));
+            const savedStr = "Rs. " + totalSaved.toFixed(2);
+            const boxW = 32;
+            const sGap = boxW - 4 - 9 - savedStr.length;
+
+            await this.write(cmds.ALIGN_LEFT);
+            await this.write(cmds.BOLD_ON);
+            await this.write("\xDA" + "\xC4".repeat(boxW - 2) + "\xBF\x0A");
+            await this.write("\xB3 YOU SAVED" + " ".repeat(Math.max(1, sGap)) + savedStr + " \xB3\x0A");
+            await this.write("\xC0" + "\xC4".repeat(boxW - 2) + "\xD9\x0A");
+            await this.write(cmds.BOLD_OFF);
+            await this.write("\x0A");
+
             await this.write(cmds.ALIGN_CENTER);
             await this.write("Follow on Instagram\x0A");
             await this.printQRCode("https://www.instagram.com/monsoonmeridian/");

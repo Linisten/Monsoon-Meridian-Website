@@ -28,10 +28,19 @@ const ThermalReceipt = ({ tx, settings }) => {
     ? (tx.date.includes(',') ? tx.date.split(',')[0] : tx.date) 
     : (tx.created_at ? new Date(tx.created_at).toLocaleDateString() : new Date().toLocaleDateString());
 
+  // Calculate savings: (mrp - selling price) across all items + any discount
+  const itemsSavings = (tx.items_json || []).reduce((acc, it) => {
+    const mrp = Number(it.mrp) || 0;
+    const price = Number(it.price || it.rate || 0);
+    const qty = Number(it.qty) || 1;
+    return acc + (mrp > price ? (mrp - price) * qty : 0);
+  }, 0);
+  const totalSaved = tx.total_saved !== undefined ? Number(tx.total_saved) : Math.max(0, itemsSavings + Number(discountAmt));
+
   return (
     <div id="thermal-receipt" style={{ backgroundColor: 'white', padding: '5px', width: '100%', boxSizing: 'border-box', fontFamily: "'Inter', sans-serif", fontSize: '13px', color: '#000', fontWeight: 500, lineHeight: 1.3 }}>
       {/* ── Header ── */}
-      <div style={{ textAlign: 'center', borderBottom: '1.5px solid #000', paddingBottom: '0.5rem', marginBottom: '0.5rem', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+      <div style={{ textAlign: 'center', borderBottom: '1.5px dashed #000', paddingBottom: '0.5rem', marginBottom: '0.5rem', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
         <img src={logoUrl} alt="Logo" style={{ width: '300px', height: '120px', objectFit: 'contain', marginBottom: '8px' }} onError={(e) => e.target.style.display = 'none'} />
         {settings?.address && <p style={{ margin: '4px 0', fontSize: '13px', color: '#000', fontWeight: 700 }}>{settings.address}</p>}
         <div style={{ margin: '0', fontSize: '12px', color: '#000', fontWeight: 700 }}>
@@ -49,7 +58,7 @@ const ThermalReceipt = ({ tx, settings }) => {
       </div>
 
       {/* ── Items ── */}
-      <div style={{ borderBottom: '1.5px solid #000', paddingBottom: '2px', marginBottom: '3px', display: 'grid', gridTemplateColumns: '1fr 45px 65px 75px', fontWeight: 800, fontSize: '11px', color: '#000', textTransform: 'uppercase' }}>
+      <div style={{ borderBottom: '1.5px dashed #000', paddingBottom: '2px', marginBottom: '3px', display: 'grid', gridTemplateColumns: '1fr 45px 65px 75px', fontWeight: 800, fontSize: '11px', color: '#000', textTransform: 'uppercase' }}>
         <span>Item</span><span style={{ textAlign: 'right' }}>Qty</span><span style={{ textAlign: 'right' }}>Rate</span><span style={{ textAlign: 'right' }}>Amt</span>
       </div>
       {(tx.items_json || []).map((it, i) => {
@@ -67,7 +76,7 @@ const ThermalReceipt = ({ tx, settings }) => {
       })}
 
       {/* ── Totals ── */}
-      <div style={{ borderTop: '2.5px dashed #000', marginTop: '8px', paddingTop: '8px', color: '#000', fontSize: '13px' }}>
+      <div style={{ borderTop: '2px dashed #000', marginTop: '8px', paddingTop: '8px', color: '#000', fontSize: '13px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '3px', color: '#000' }}><span>Gross Total</span><span style={{fontWeight: 950}}>₹{grossTotal.toFixed(2)}</span></div>
         {discountAmt > 0 && (
           <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '3px', color: '#000' }}><span>Discount</span><span style={{fontWeight: 950}}>-₹{discountAmt.toFixed(2)}</span></div>
@@ -90,9 +99,27 @@ const ThermalReceipt = ({ tx, settings }) => {
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: '#000', fontWeight: 700 }}><span>Round Off</span><span>{roundOff >= 0 ? '+' : ''}{roundOff.toFixed(2)}</span></div>
         )}
 
-        <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 900, fontSize: '1.25rem', borderTop: '2px solid #000', marginTop: '6px', paddingTop: '6px', color: '#000' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 900, fontSize: '1.25rem', borderTop: '2px dashed #000', marginTop: '6px', paddingTop: '6px', color: '#000' }}>
           <span>NET AMOUNT</span><span>₹{netAmount.toFixed(2)}</span>
         </div>
+      </div>
+
+      {/* ── YOU SAVED BOX (Above QR Code with straight single line curved border, same font style as NET AMOUNT) ── */}
+      <div style={{
+        marginTop: '0.75rem',
+        borderRadius: '12px',
+        border: '2px solid #000',
+        padding: '0.65rem 0.85rem',
+        display: 'flex',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        fontWeight: 900,
+        fontSize: '1.25rem',
+        color: '#000',
+        backgroundColor: '#fff',
+      }}>
+        <span>YOU SAVED</span>
+        <span>Rs. {totalSaved.toFixed(2)}</span>
       </div>
 
       <div style={{
@@ -140,7 +167,7 @@ const ThermalReceipt = ({ tx, settings }) => {
       </div>
 
       {/* ── Thank You ── */}
-      <div style={{ textAlign: 'center', marginTop: '0.5rem', paddingTop: '0.5rem', borderTop: '1.2px dashed #000' }}>
+      <div style={{ textAlign: 'center', marginTop: '0.5rem', paddingTop: '0.5rem', borderTop: '1.5px dashed #000' }}>
         <p style={{ margin: 0, fontWeight: 900, letterSpacing: '0.02em', fontSize: '13px', color: '#000' }}>*** THANK YOU — VISIT AGAIN ***</p>
       </div>
     </div>

@@ -274,7 +274,25 @@ const Settings = () => {
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '15px', color: '#000', marginBottom: '3px' }}><span>Gross Total</span><span style={{fontWeight: 900}}>₹200.00</span></div>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '15px', color: '#000', marginBottom: '3px' }}><span>Discount</span><span style={{fontWeight: 900}}>-₹0.00</span></div>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '15px', color: '#000', marginBottom: '3px' }}><span>Tax (18%)</span><span style={{fontWeight: 900}}>+₹36.00</span></div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 900, borderTop: '3px solid #000', marginTop: '8px', paddingTop: '8px', fontSize: '1.25rem' }}><span>NET AMOUNT</span><span>₹236.00</span></div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 900, borderTop: '2.5px dashed #000', marginTop: '8px', paddingTop: '8px', fontSize: '1.25rem' }}><span>NET AMOUNT</span><span>₹236.00</span></div>
+          </div>
+
+          {/* ── YOU SAVED BOX (Above QR Code with straight single line box, same font style as NET AMOUNT) ── */}
+          <div style={{
+            marginTop: '0.75rem',
+            borderRadius: '12px',
+            border: '2px solid #000',
+            padding: '0.65rem 0.85rem',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            fontWeight: 900,
+            fontSize: '1.25rem',
+            color: '#000',
+            backgroundColor: '#fff',
+          }}>
+            <span>YOU SAVED</span>
+            <span>Rs. 50.00</span>
           </div>
 
           {/* Instagram QR */}
