@@ -375,6 +375,20 @@ app.get('/health', (req, res) => {
   res.json({ status: 'ok', printers: printers.map(p => `${p.name}${p.isDefault ? ' (default)' : ''}`) });
 });
 
+// Clean up any stale process occupying PORT before listening
+try {
+  const netstat = execSync('netstat -ano', { encoding: 'utf8' });
+  netstat.split('\n').forEach(line => {
+    if (line.includes(`:${PORT}`) && line.includes('LISTENING')) {
+      const parts = line.trim().split(/\s+/);
+      const pid = parts[parts.length - 1];
+      if (pid && pid !== String(process.pid)) {
+        try { execSync(`taskkill /F /PID ${pid} >nul 2>&1`); } catch {}
+      }
+    }
+  });
+} catch {}
+
 app.listen(PORT, '0.0.0.0', () => {
   const printers = getPrinters();
   console.log(`\n🖨️  Monsoon Meridian Print Server → http://localhost:${PORT}`);
