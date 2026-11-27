@@ -10,34 +10,37 @@
  *   await printLabels(['base64image...'], copies);
  */
 
-const PRINT_SERVER = 'http://localhost:6789';
+const PRINT_HOSTS = ['http://localhost:6789', 'http://127.0.0.1:6789'];
 
 /**
  * Ping the local print server.
  * Returns { online: true, printers: [...] } or { online: false, error }
  */
 export async function checkPrintServer() {
-  try {
-    const res = await fetch(`${PRINT_SERVER}/health`, { signal: AbortSignal.timeout(2000) });
-    if (!res.ok) throw new Error('Server returned ' + res.status);
-    const data = await res.json();
-    return { online: true, printers: data.printers || [] };
-  } catch (err) {
-    return { online: false, error: err.message };
+  for (const host of PRINT_HOSTS) {
+    try {
+      const res = await fetch(`${host}/health`, { signal: AbortSignal.timeout(2000) });
+      if (res.ok) {
+        const data = await res.json();
+        return { online: true, printers: data.printers || [] };
+      }
+    } catch {}
   }
+  return { online: false, error: 'Print server unreachable' };
 }
 
 /**
  * Get the list of printers from the local server.
  */
 export async function getAvailablePrinters() {
-  try {
-    const res = await fetch(`${PRINT_SERVER}/printers`, { signal: AbortSignal.timeout(2000) });
-    const data = await res.json();
-    return data.printers || [];
-  } catch {
-    return [];
+  for (const host of PRINT_HOSTS) {
+    try {
+      const res = await fetch(`${host}/printers`, { signal: AbortSignal.timeout(2000) });
+      const data = await res.json();
+      return data.printers || [];
+    } catch {}
   }
+  return [];
 }
 
 /**
@@ -194,12 +197,22 @@ export async function printReceipt(tx, settings = {}, printerName = null, logoUr
       logoBits: null
     };
 
-    const res = await fetch(`${PRINT_SERVER}/print`, {
-      method:  'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body:    JSON.stringify(payload),
-      signal:  AbortSignal.timeout(10000), // increased timeout for logo processing
-    });
+    let res = null;
+    let lastErr = null;
+    for (const host of PRINT_HOSTS) {
+      try {
+        res = await fetch(`${host}/print`, {
+          method:  'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body:    JSON.stringify(payload),
+          signal:  AbortSignal.timeout(10000), // increased timeout for logo processing
+        });
+        if (res && res.ok) break;
+      } catch (e) {
+        lastErr = e;
+      }
+    }
+    if (!res) throw (lastErr || new Error('Connection failed'));
 
     const data = await res.json();
 
@@ -226,14 +239,23 @@ export async function printReceipt(tx, settings = {}, printerName = null, logoUr
  * @param {string} [printerName=null] - Optional target printer name override
  */
 export async function printLabels(images, copies = 1, printerName = null) {
+  let res = null;
+  let lastErr = null;
+  for (const host of PRINT_HOSTS) {
+    try {
+      res = await fetch(`${host}/print-labels`, {
+        method:  'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body:    JSON.stringify({ images, copies, printerName }),
+        signal:  AbortSignal.timeout(15000),
+      });
+      if (res && res.ok) break;
+    } catch (e) {
+      lastErr = e;
+    }
+  }
   try {
-    const res = await fetch(`${PRINT_SERVER}/print-labels`, {
-      method:  'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body:    JSON.stringify({ images, copies, printerName }),
-      signal:  AbortSignal.timeout(15000),
-    });
-
+    if (!res) throw (lastErr || new Error('Print server error'));
     const data = await res.json();
     if (!res.ok || data.error) throw new Error(data.error || 'Print server error');
     return { success: true, printer: data.printer };
